@@ -4,6 +4,15 @@
 // are the best achievable for 10 simultaneous all-pairs categories — see
 // /Users/alejandrohernandez/.claude/plans/graceful-mixing-clock.md). Color is
 // a secondary cue here; category/sub_category text is always shown alongside it.
+//
+// Colour-blindness check, 2026-11-16 (Machado 2009 simulation, distances in
+// OKLab x100; under ~5 two map dots are hard to tell apart): the closest pair
+// is 9.7 with full colour vision, 5.4 with protanopia, 5.2 with deuteranopia
+// and 2.1 with tritanopia -- for red-green colour blindness the ten colours
+// fall into roughly a blue group and a yellow-brown group. No ten-colour
+// palette avoids that, so the rule above is what matters: every place a dot's
+// colour appears (hover label, popup, list row, filter row) also names the
+// industry in words. Don't add a view where colour is the only cue.
 // Fallback colour for an employer whose category is blank or unrecognised.
 // Every employer is categorised as of 2026-08-05, so nothing uses this today --
 // but a future scrape can introduce an uncategorised row, and it must still be

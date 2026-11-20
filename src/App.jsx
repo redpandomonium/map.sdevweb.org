@@ -8,6 +8,8 @@ import TransitLayer from './TransitLayer'
 import { TRANSIT_AGENCIES, TRANSIT_ORDER } from './transitAgencies'
 import FeedbackButton from './Feedback'
 import LanguageToggle from './LanguageToggle'
+import HelpDialog, { HelpButton } from './Help'
+import { readHelpSeen, saveHelpSeen } from './helpSeen'
 import { useI18n } from './i18n'
 import { buildSearchTest } from './searchSynonyms'
 import './App.css'
@@ -22,17 +24,9 @@ const zoneClass = (zone) => 'zone-' + zone.toLowerCase().replace(/\s+/g, '-')
 const categoryOf = (properties) => properties.category || UNCATEGORISED_LABEL
 
 // The training-provider category values, as they exist in
-// training_providers.geojson today. Hardcoded rather than derived from the
-// loaded data (unlike trainingCategories in App, used only for legend
-// styling) specifically so the resting-state default below can be computed
-// synchronously, with no dependency on either fetch finishing -- an earlier
-// version seeded hiddenCategories from an effect keyed on the loaded data,
-// which raced against which of the two independent fetches (employers vs.
-// training providers) resolved first and could permanently miss whichever
-// category set arrived second. A hardcoded list can't race; a category
-// added to the data later just isn't hidden by default until this list is
-// updated to match, same as a genuinely new employer category would show up
-// unhidden too (see the comment on hiddenCategories below).
+// training_providers.geojson today, in the order the Training Providers panel
+// lists them. A value the data introduces later still appears (see
+// trainingCategoryList in App) -- it just sorts after these.
 const TRAINING_CATEGORIES = ['Trade/vocational school', 'Community organization', 'Community college']
 
 // The lowest education tier an employer is hiring at -- deliberately lowest, not
@@ -113,10 +107,16 @@ const HIRING_STYLE = {
 // constant because the active state needs its own (slightly larger) icon,
 // and there are only ever ~16 of these markers, so recreating one on click is
 // free.
-function trainingIcon(isActive) {
+// `name` is what a screen reader announces for the pin (Leaflet makes the
+// marker a focusable button, but its only content is the emoji). It goes into
+// an HTML string, so it is escaped first.
+const escapeHtml = (text) =>
+  (text || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+
+function trainingIcon(isActive, name) {
   return L.divIcon({
     className: 'training-marker-icon',
-    html: `<span class="training-marker-glyph${isActive ? ' active' : ''}" style="background:${TRAINING_PROVIDER_COLOR}">🎓</span>`,
+    html: `<span class="training-marker-glyph${isActive ? ' active' : ''}" style="background:${TRAINING_PROVIDER_COLOR}" role="img" aria-label="${escapeHtml(name)}">🎓</span>`,
     iconSize: isActive ? [26, 26] : [22, 22],
     iconAnchor: isActive ? [13, 13] : [11, 11],
   })
@@ -220,9 +220,11 @@ function TrainingPopup({ properties }) {
 }
 
 const TrainingMarker = memo(function TrainingMarker({ lat, lng, properties, isActive, isMobile, mapActive, onSelect }) {
+  const { t } = useI18n()
   const markerRef = useOpenPopupWhenActive(isActive, mapActive)
+  const icon = trainingIcon(isActive, `${t('training.badge')}: ${properties.provider}`)
   return (
-    <Marker ref={markerRef} position={[lat, lng]} icon={trainingIcon(isActive)} eventHandlers={{ click: onSelect }}>
+    <Marker ref={markerRef} position={[lat, lng]} icon={icon} eventHandlers={{ click: onSelect }}>
       {!isMobile && <Tooltip direction="top" offset={[0, -10]}>{properties.provider}</Tooltip>}
       <Popup {...POPUP_PROPS}>
         <TrainingPopup properties={properties} />
@@ -232,7 +234,7 @@ const TrainingMarker = memo(function TrainingMarker({ lat, lng, properties, isAc
 })
 
 const EmployerMarker = memo(function EmployerMarker({ lat, lng, properties, zone, education, isActive, isMobile, mapActive, onSelect, onShowInList }) {
-  const { t } = useI18n()
+  const { t, label } = useI18n()
   const markerRef = useOpenPopupWhenActive(isActive, mapActive)
   const fill = colorForCategory(properties.category)
   const style = ZONE_STYLE[zone]
@@ -256,6 +258,11 @@ const EmployerMarker = memo(function EmployerMarker({ lat, lng, properties, zone
       {!isMobile && (
         <Tooltip direction="top" offset={[0, -6]}>
           <strong>{properties.company}</strong>
+          {/* The industry in words, not just as the dot's colour: with red-
+              green colour blindness the ten industry colours fall into
+              about two groups (simulated 2026-11-16), so colour can never
+              be the only place the industry is given. */}
+          <span className="tooltip-category">{label(categoryOf(properties))}</span>
           {hiring ? t('jobs.open', { count: properties.open_job_count }) : t('hiring.none')}
         </Tooltip>
       )}
@@ -274,8 +281,10 @@ const EmployerMarker = memo(function EmployerMarker({ lat, lng, properties, zone
 
 // Collapsed by default -- three filter panels were pushing the actual employer
 // listings below the fold. `defaultOpen` only seeds the initial state; each
-// section remembers its own open/closed after that.
-function FilterSection({ title, activeCount, totalCount, defaultOpen = false, children }) {
+// section remembers its own open/closed after that. The one-line description
+// stays visible while collapsed: it is what says what the layer IS, which a
+// visitor needs before deciding whether to open it.
+function FilterSection({ title, description, activeCount, totalCount, defaultOpen = false, children }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(defaultOpen)
   return (
@@ -286,8 +295,11 @@ function FilterSection({ title, activeCount, totalCount, defaultOpen = false, ch
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
       >
-        <span className={`chevron${open ? ' open' : ''}`}>&#9656;</span>
-        <span className="filter-section-title">{title}</span>
+        <span className={`chevron${open ? ' open' : ''}`} aria-hidden="true">&#9656;</span>
+        <span className="filter-section-heading">
+          <span className="filter-section-title">{title}</span>
+          {description && <span className="filter-section-desc">{description}</span>}
+        </span>
         {activeCount < totalCount && (
           <span className="filter-section-badge">{t('filter.shown', { active: activeCount, total: totalCount })}</span>
         )}
@@ -297,9 +309,33 @@ function FilterSection({ title, activeCount, totalCount, defaultOpen = false, ch
   )
 }
 
-// The one control that ignores the Category panel: every category starts
-// switched off (see hiddenCategories in App), and a visitor typing "welder"
-// should not also have to guess which of ten categories welders fall under.
+// One on/off row in a filter section. On vs off is carried by the tick box
+// (and aria-pressed for a screen reader), not by fading the row -- a faded
+// row was both hard to read on the dark panel and no cue at all for someone
+// who can't see the difference in brightness. `marker` is the little sample
+// of what the row controls on the map (a colour dot, a line, a bar).
+function LayerToggle({ active, onToggle, className = '', marker, label, hint, count }) {
+  return (
+    <button
+      type="button"
+      className={`scope-item ${className}${active ? '' : ' inactive'}`}
+      aria-pressed={active}
+      onClick={onToggle}
+    >
+      <span className="toggle-box" aria-hidden="true">{active ? '\u2713' : ''}</span>
+      {marker}
+      <span className="scope-text">
+        <span className="scope-label">{label}</span>
+        {hint && <span className="scope-hint">{hint}</span>}
+      </span>
+      {count !== undefined && <span className="scope-count">{count}</span>}
+    </button>
+  )
+}
+
+// The one control that ignores the industry and training panels: a visitor
+// typing "welder" should not also have to guess which of ten industries
+// welders fall under, or notice that they had switched that one off.
 // Area, Education, ZIP and "Hiring now only" still apply on top of a search.
 function SearchBox({ query, onQueryChange, searching, employerCount, trainingCount }) {
   const { t } = useI18n()
@@ -348,7 +384,7 @@ function HiringFilter({ hiringOnly, onToggle, hiringCount }) {
         aria-pressed={hiringOnly}
         onClick={onToggle}
       >
-        <span className="hiring-toggle-box" aria-hidden="true">{hiringOnly ? '\u2713' : ''}</span>
+        <span className="toggle-box" aria-hidden="true">{hiringOnly ? '\u2713' : ''}</span>
         <span className="scope-label">{t('hiring.only')}</span>
         <span className="scope-count">{hiringCount}</span>
       </button>
@@ -412,23 +448,19 @@ function ZoneFilter({ counts, hiddenZones, onToggle }) {
   const total = ZONE_ORDER.filter(z => counts[z]).length
   const active = total - hiddenZones.size
   return (
-    <FilterSection title={t('filter.area')} activeCount={active} totalCount={total}>
-      {ZONE_ORDER.map(zone => {
-        const isActive = !hiddenZones.has(zone)
-        return (
-          <button
-            key={zone}
-            type="button"
-            className={`scope-item ${zoneClass(zone)}${isActive ? '' : ' inactive'}`}
-            onClick={() => onToggle(zone)}
-            title={hint(zone)}
-          >
-            <span className="scope-marker" />
-            <span className="scope-label">{label(zone)}</span>
-            <span className="scope-count">{counts[zone] || 0}</span>
-          </button>
-        )
-      })}
+    <FilterSection title={t('filter.area')} description={t('filter.area.desc')} activeCount={active} totalCount={total}>
+      {ZONE_ORDER.map(zone => (
+        <LayerToggle
+          key={zone}
+          active={!hiddenZones.has(zone)}
+          onToggle={() => onToggle(zone)}
+          className={zoneClass(zone)}
+          marker={<span className="scope-marker" />}
+          label={label(zone)}
+          hint={hint(zone)}
+          count={counts[zone] || 0}
+        />
+      ))}
     </FilterSection>
   )
 }
@@ -441,56 +473,60 @@ function EducationFilter({ counts, hiddenEducation, onToggle }) {
   if (!present.length) return null
   const active = present.length - hiddenEducation.size
   return (
-    <FilterSection title={t('filter.education')} activeCount={active} totalCount={present.length}>
-      {present.map(tier => {
-        const isActive = !hiddenEducation.has(tier)
-        return (
-          <button
-            key={tier}
-            type="button"
-            className={`scope-item ${eduClass(tier)}${isActive ? '' : ' inactive'}`}
-            onClick={() => onToggle(tier)}
-            title={hint(tier)}
-          >
-            {tier === 'Unclassified' ? (
-              <span className="unclassified-marker">?</span>
-            ) : (
-              <span className="edu-bar" />
-            )}
-            <span className="scope-label">{label(tier)}</span>
-            <span className="scope-count">{counts[tier]}</span>
-          </button>
-        )
-      })}
+    <FilterSection
+      title={t('filter.education')}
+      description={t('filter.education.desc')}
+      activeCount={active}
+      totalCount={present.length}
+    >
+      {present.map(tier => (
+        <LayerToggle
+          key={tier}
+          active={!hiddenEducation.has(tier)}
+          onToggle={() => onToggle(tier)}
+          className={eduClass(tier)}
+          marker={tier === 'Unclassified'
+            ? <span className="unclassified-marker">?</span>
+            : <span className="edu-bar" />}
+          label={label(tier)}
+          hint={hint(tier)}
+          count={counts[tier]}
+        />
+      ))}
     </FilterSection>
   )
 }
 
 // An overlay, not a filter -- it adds context (can a resident get there
 // without a car?) rather than narrowing the employer list, so it counts
-// nothing and hides nothing. Off by default like everything else; the ~340 KB
-// of route/stop data isn't even downloaded until the first agency is turned
-// on (see the transit fetch effect in App).
+// nothing and hides nothing. The one layer that starts off: the ~340 KB of
+// route/stop data isn't even downloaded until the first agency is turned on
+// (see the transit fetch effect in App), and 100+ bus lines drawn over the
+// employers would bury them.
 function TransitFilter({ shownAgencies, onToggle, status }) {
   const { t } = useI18n()
   return (
-    <FilterSection title={t('filter.transit')} activeCount={shownAgencies.size} totalCount={TRANSIT_ORDER.length}>
+    <FilterSection
+      title={t('filter.transit')}
+      description={t('filter.transit.desc')}
+      activeCount={shownAgencies.size}
+      totalCount={TRANSIT_ORDER.length}
+    >
       {TRANSIT_ORDER.map(agency => {
         const meta = TRANSIT_AGENCIES[agency]
-        const isActive = shownAgencies.has(agency)
         return (
-          <button
+          <LayerToggle
             key={agency}
-            type="button"
-            className={`scope-item${isActive ? '' : ' inactive'}`}
-            onClick={() => onToggle(agency)}
-            title={t(`transit.${agency}.hint`)}
-          >
-            <svg className="transit-swatch" width="18" height="6" aria-hidden="true">
-              <line x1="0" y1="3" x2="18" y2="3" stroke={meta.color} strokeWidth="2" strokeDasharray={meta.dash || undefined} />
-            </svg>
-            <span className="scope-label">{t(`transit.${agency}`)}</span>
-          </button>
+            active={shownAgencies.has(agency)}
+            onToggle={() => onToggle(agency)}
+            marker={(
+              <svg className="transit-swatch" width="20" height="6" aria-hidden="true">
+                <line x1="0" y1="3" x2="20" y2="3" stroke={meta.color} strokeWidth="2" strokeDasharray={meta.dash || undefined} />
+              </svg>
+            )}
+            label={t(`transit.${agency}`)}
+            hint={t(`transit.${agency}.hint`)}
+          />
         )
       })}
       {status === 'loading' && <p className="transit-note">{t('transit.loading')}</p>}
@@ -502,45 +538,40 @@ function TransitFilter({ shownAgencies, onToggle, status }) {
   )
 }
 
-// The legend lists only categories actually present in the data, so an empty
-// bucket disappears on its own -- and reappears if a future scrape reintroduces
-// one -- without anyone editing this file. Training-provider categories (see
-// trainingCategories, derived from the data rather than hardcoded) are mixed
-// into the same list rather than living behind a separate "Show" toggle --
-// but they keep the amber colour and square-ish swatch used everywhere else
-// for that dataset (scope-item.layer-training, .training-swatch) so they
-// still read as a different kind of thing from an employer category, per the
-// reasoning in categoryColors.js.
-function CategoryLegend({ categories, counts, hiddenCategories, trainingCategories, onToggle, onToggleAll }) {
+// Employers and training providers used to share one "Category" list, which
+// read as thirteen kinds of the same thing. They are two panels now, each
+// saying what it holds: this one is used once for the employer industries
+// (colour dots, with a select-all) and once for the three kinds of training
+// provider (the amber, square-ish swatch used everywhere for that dataset).
+// Only categories actually present in the data are passed in, so an empty
+// bucket disappears on its own -- and reappears if a future scrape
+// reintroduces one -- without anyone editing this file.
+function CategoryFilter({ title, description, categories, counts, hiddenCategories, isTraining = false, onToggle, onToggleAll }) {
   const { t, label } = useI18n()
-  const active = categories.length - hiddenCategories.size
+  const active = categories.filter(category => !hiddenCategories.has(category)).length
   const allActive = active === categories.length
   return (
-    <FilterSection title={t('filter.category')} activeCount={active} totalCount={categories.length}>
-      <button type="button" className="category-select-all" onClick={() => onToggleAll(!allActive)}>
-        {allActive ? t('filter.clearAll') : t('filter.selectAll')}
-      </button>
-      <div className="category-legend">
-        {categories.map(category => {
-          const isActive = !hiddenCategories.has(category)
-          const isTraining = trainingCategories.has(category)
-          return (
-            <button
-              key={category}
-              type="button"
-              className={`legend-item${isActive ? '' : ' inactive'}`}
-              onClick={() => onToggle(category)}
-            >
-              <span
-                className={`category-swatch${isTraining ? ' training-swatch' : ''}`}
-                style={{ backgroundColor: isTraining ? TRAINING_PROVIDER_COLOR : colorForCategory(category) }}
-              />
-              <span className="legend-label">{label(category)}</span>
-              <span className="legend-count">{counts[category] || 0}</span>
-            </button>
-          )
-        })}
-      </div>
+    <FilterSection title={title} description={description} activeCount={active} totalCount={categories.length}>
+      {onToggleAll && (
+        <button type="button" className="category-select-all" onClick={() => onToggleAll(!allActive)}>
+          {allActive ? t('filter.clearAll') : t('filter.selectAll')}
+        </button>
+      )}
+      {categories.map(category => (
+        <LayerToggle
+          key={category}
+          active={!hiddenCategories.has(category)}
+          onToggle={() => onToggle(category)}
+          marker={(
+            <span
+              className={`category-swatch${isTraining ? ' training-swatch' : ''}`}
+              style={{ backgroundColor: isTraining ? TRAINING_PROVIDER_COLOR : colorForCategory(category) }}
+            />
+          )}
+          label={label(category)}
+          count={counts[category] || 0}
+        />
+      ))}
     </FilterSection>
   )
 }
@@ -580,18 +611,14 @@ function App() {
   // isActive checks below (and the itemRefs key) know which list an id came
   // from.
   const [selected, setSelected] = useState(null)
-  // Tracks which categories are switched OFF rather than on. Starts with
-  // EVERY known category already hidden (employers via CATEGORY_COLORS,
-  // training providers via TRAINING_CATEGORIES above) -- resting state is
-  // nothing plotted and nothing listed, prompting a deliberate choice
-  // rather than dumping 140+ pins on load. This is computed synchronously
-  // from static, already-imported lists, not from the fetched data, so
-  // there's no async ordering for it to race against. A category the data
-  // introduces later that isn't in either list starts visible, same as
-  // presentCategories below already treats an unrecognised value.
-  const [hiddenCategories, setHiddenCategories] = useState(
-    () => new Set([...Object.keys(CATEGORY_COLORS), ...TRAINING_CATEGORIES])
-  )
+  // Tracks which categories are switched OFF rather than on, for employer
+  // industries and training-provider types alike. Starts empty: every
+  // employer and training provider is on the map from the first paint. (It
+  // used to start with everything hidden, to make the visitor choose -- but a
+  // map that opens blank reads as "there are no jobs here", which is the
+  // opposite of the point.) A category the data introduces later is not in
+  // this set either, so it shows up too.
+  const [hiddenCategories, setHiddenCategories] = useState(() => new Set())
   // Hidden-set, like categories: empty means every area is shown.
   const [hiddenZones, setHiddenZones] = useState(() => new Set())
   const [hiddenEducation, setHiddenEducation] = useState(() => new Set())
@@ -616,11 +643,15 @@ function App() {
   // Off by default so the map still shows every employer, hiring or not --
   // an employer with nothing posted today is still a place to ask.
   const [hiringOnly, setHiringOnly] = useState(false)
-  // Whether the Training Providers list (separate from the map/marker
-  // visibility, which is now just another Category toggle) is expanded.
-  // Defaults open -- unlike the filter panels above, this is real content
-  // a viewer came here to browse, not chrome to declutter by default.
-  const [trainingListOpen, setTrainingListOpen] = useState(true)
+  // Which of the two lists the sidebar is showing: 'employers' or 'training'.
+  // They are tabs rather than one list under the other -- stacked, the
+  // employer list started straight after the last training provider with
+  // nothing to say a different list had begun. Selecting a pin switches to
+  // the tab its row lives in (see handleSelect / handleSelectTraining).
+  const [resultsTab, setResultsTab] = useState('employers')
+  // The "How to use this map" box: open on a first visit, then only when
+  // asked for (see helpSeen.js for how "first" is remembered).
+  const [helpOpen, setHelpOpen] = useState(() => !readHelpSeen())
   // Which individual job rows have their requirements snippet expanded,
   // keyed "company#index". Only jobs with a real fetched description ever
   // get a key added here -- see hasDesc in the employer-list render below.
@@ -708,12 +739,13 @@ function App() {
   // viewMode is a dependency so that "See jobs in list" in a map popup works
   // on mobile: the list is display:none while the Map tab is showing, and
   // scrolling a hidden element does nothing, so this has to run again once
-  // the List tab is actually on screen.
+  // the List tab is actually on screen. resultsTab is one for the same
+  // reason: a row only exists while its tab is the one being shown.
   useEffect(() => {
     if (selected) {
       itemRefs.current[`${selected.kind}:${selected.id}`]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     }
-  }, [selected, viewMode])
+  }, [selected, viewMode, resultsTab])
 
   // Derived display/filter state for the ZIP search -- see geocodedZip above
   // for why this is computed here rather than reset via setState in effects.
@@ -785,8 +817,8 @@ function App() {
     [employers]
   )
 
-  // Merges both datasets under one shared "category" dimension -- see
-  // trainingCategories below for how the legend still tells them apart.
+  // One count table for both datasets -- an employer industry and a training
+  // provider type never share a name, so the two panels can both read it.
   const categoryCounts = useMemo(() => {
     const counts = {}
     for (const feature of [...employers, ...trainingProviders]) {
@@ -796,26 +828,23 @@ function App() {
     return counts
   }, [employers, trainingProviders])
 
-  // Which category values belong to a training provider -- derived from the
-  // data rather than a hardcoded list, so a new provider category picks up
-  // the amber/square treatment in the legend automatically. (No employer
-  // category has ever collided with a training-provider one; if that ever
-  // changes, that category just reads as "training" too, which is a
-  // reasonable enough default rather than a bug worth guarding against.)
-  const trainingCategories = useMemo(
-    () => new Set(trainingProviders.map(feature => categoryOf(feature.properties))),
-    [trainingProviders]
-  )
-
-  // Known categories first, in palette order, then any unexpected value the data
-  // introduces -- so a new or blank category surfaces in the legend rather than
-  // being quietly dropped.
-  const presentCategories = useMemo(() => {
-    const present = new Set(Object.keys(categoryCounts))
+  // The two panels' rows. Known values first, in a fixed order (palette order
+  // for industries, TRAINING_CATEGORIES for provider types), then any
+  // unexpected value the data introduces -- so a new or blank category
+  // surfaces in its panel rather than being quietly dropped.
+  const employerCategories = useMemo(() => {
+    const present = new Set(employers.map(feature => categoryOf(feature.properties)))
     const known = Object.keys(CATEGORY_COLORS).filter(c => present.has(c))
     const extra = [...present].filter(c => !(c in CATEGORY_COLORS)).sort()
     return [...known, ...extra]
-  }, [categoryCounts])
+  }, [employers])
+
+  const trainingCategoryList = useMemo(() => {
+    const present = new Set(trainingProviders.map(feature => categoryOf(feature.properties)))
+    const known = TRAINING_CATEGORIES.filter(c => present.has(c))
+    const extra = [...present].filter(c => !TRAINING_CATEGORIES.includes(c)).sort()
+    return [...known, ...extra]
+  }, [trainingProviders])
 
   const zoneCounts = useMemo(() => {
     const counts = {}
@@ -837,7 +866,7 @@ function App() {
 
   const visibleEmployers = useMemo(() => {
     const filtered = employers.filter(feature =>
-      // A search replaces the Category panel rather than stacking on it --
+      // A search replaces the industry panel rather than stacking on it --
       // see the comment on SearchBox.
       (employerMatches
         ? employerMatches.has(feature)
@@ -855,18 +884,23 @@ function App() {
         feature.geometry.coordinates[1], feature.geometry.coordinates[0]
       ) <= zipRadius)
     )
-    // Nearest-first only makes sense once there's a point to be near.
-    if (!activeZipCoords) return filtered
+    // Nearest-first only makes sense once there's a point to be near. Without
+    // one, employers that are hiring go first (otherwise in the data's own
+    // order -- sort is stable): the top of the list is the first thing a
+    // visitor reads, and a screenful of "0 open jobs" there says the wrong
+    // thing about a map where most employers have openings.
+    if (!activeZipCoords) {
+      return [...filtered].sort((a, b) => isHiring(b.properties) - isHiring(a.properties))
+    }
     return [...filtered].sort((a, b) =>
       distanceMiles(activeZipCoords.lat, activeZipCoords.lng, a.geometry.coordinates[1], a.geometry.coordinates[0]) -
       distanceMiles(activeZipCoords.lat, activeZipCoords.lng, b.geometry.coordinates[1], b.geometry.coordinates[0])
     )
   }, [employers, employerMatches, hiringOnly, hiddenCategories, hiddenZones, hiddenEducation, activeZipCoords, zipRadius])
 
-  // Category and Area both apply here now -- category is shared with
-  // employers via categoryOf/hiddenCategories (see trainingCategories
-  // above), so hiding a provider's category also hides its map pins. There
-  // is no education dimension for this dataset.
+  // The provider-type toggles and Area both apply here: hiding a type hides
+  // its map pins and its rows in the Training tab. There is no education
+  // dimension for this dataset.
   const visibleTrainingProviders = useMemo(
     () => trainingProviders.filter(feature =>
       (trainingMatches
@@ -891,14 +925,18 @@ function App() {
     })
   }
 
-  // show=true clears the hidden set (every category visible); show=false
-  // resets it to the same full known-category list used to seed initial
-  // state, so "clear all" matches the app's actual resting state rather
-  // than just the categories currently present in the data.
-  const toggleAllCategories = (show) => {
-    setHiddenCategories(
-      show ? new Set() : new Set([...Object.keys(CATEGORY_COLORS), ...TRAINING_CATEGORIES])
-    )
+  // "Select all" / "Clear all" in the industry panel. Only the employer
+  // industries move; whatever the visitor chose for training providers, in
+  // the panel below it, is left alone.
+  const toggleAllIndustries = (show) => {
+    setHiddenCategories(prev => {
+      const next = new Set(prev)
+      for (const category of employerCategories) {
+        if (show) next.delete(category)
+        else next.add(category)
+      }
+      return next
+    })
   }
 
   const toggleEducation = (tier) => {
@@ -932,6 +970,7 @@ function App() {
   const handleSelect = (feature) => {
     const [lng, lat] = feature.geometry.coordinates
     setSelected({ lat, lng, id: feature.properties.company, kind: 'employer' })
+    setResultsTab('employers')
   }
 
   // The popup's "See jobs" button. Selecting is what expands the employer's
@@ -945,6 +984,12 @@ function App() {
   const handleSelectTraining = (feature) => {
     const [lng, lat] = feature.geometry.coordinates
     setSelected({ lat, lng, id: feature.properties.provider, kind: 'training' })
+    setResultsTab('training')
+  }
+
+  const closeHelp = () => {
+    saveHelpSeen()
+    setHelpOpen(false)
   }
 
   const toggleJob = (jobKey) => {
@@ -979,20 +1024,19 @@ function App() {
           {/* The sidebar (and the toggle in its header) is hidden on the Map
               tab, so on mobile the language switch lives up here where it is
               always reachable. */}
+          <HelpButton compact onClick={() => setHelpOpen(true)} />
           <LanguageToggle compact />
         </div>
       )}
       <div className={`map-wrapper${isMobile && viewMode !== 'map' ? ' hidden-mobile' : ''}`}>
         <img src="/Small signature logo.png" alt={t('logo.alt')} className="logo-overlay" />
-        {/* Resting state (categories all off by default above) leaves the
-            map with nothing plotted -- a blank basemap reads as broken, not
-            "nothing selected", so this fills that gap. Keyed on there being
-            zero visible pins, NOT on `selected` -- it must clear the moment
-            a category/area toggle makes something appear, before the viewer
-            has clicked any specific one (a `!selected` trigger was the bug:
-            it kept the card up over real, visible pins because nothing had
-            been individually clicked yet). pointer-events: none (see CSS) so
-            it never blocks panning/zooming the map underneath it. */}
+        <HelpButton onClick={() => setHelpOpen(true)} />
+        {/* Everything is on by default, so this only shows once the visitor
+            has filtered or searched their way down to nothing -- a blank
+            basemap reads as broken, not "nothing matches". Keyed on there
+            being zero visible pins, NOT on `selected`: it must clear the
+            moment a toggle makes something appear. pointer-events: none (see
+            CSS) so it never blocks panning/zooming the map underneath it. */}
         {visibleEmployers.length === 0 && visibleTrainingProviders.length === 0 && (
           <div className="map-empty-state">
             <div className="map-empty-state-card">
@@ -1085,15 +1129,11 @@ function App() {
           </div>
         )}
         <div className="sidebar-header">
+          <div className="sidebar-header-text">
+            <h2>{t('header.title')}</h2>
+            {lastUpdated && <p className="updated-line">{t('header.updated', { date: lastUpdated })}</p>}
+          </div>
           <FeedbackButton />
-          <h2>{t('header.employers')}</h2>
-          <p>
-            {t('header.locations', { count: visibleEmployers.length })}
-            {swVisible !== visibleEmployers.length && (
-              <span className="corridor-count"> · {t('header.inSouthwest', { count: swVisible })}</span>
-            )}
-          </p>
-          {lastUpdated && <p className="updated-line">{t('header.updated', { date: lastUpdated })}</p>}
         </div>
         <SearchBox
           query={searchInput}
@@ -1121,33 +1161,69 @@ function App() {
           onToggle={toggleEducation}
         />
         <ZoneFilter counts={zoneCounts} hiddenZones={hiddenZones} onToggle={toggleZone} />
-        <CategoryLegend
-          categories={presentCategories}
+        <CategoryFilter
+          title={t('filter.category')}
+          description={t('filter.category.desc')}
+          categories={employerCategories}
           counts={categoryCounts}
           hiddenCategories={hiddenCategories}
-          trainingCategories={trainingCategories}
           onToggle={toggleCategory}
-          onToggleAll={toggleAllCategories}
+          onToggleAll={toggleAllIndustries}
         />
+        {trainingCategoryList.length > 0 && (
+          <CategoryFilter
+            title={t('training.title')}
+            description={t('filter.training.desc')}
+            categories={trainingCategoryList}
+            counts={categoryCounts}
+            hiddenCategories={hiddenCategories}
+            isTraining
+            onToggle={toggleCategory}
+          />
+        )}
         <TransitFilter shownAgencies={shownAgencies} onToggle={toggleAgency} status={transitStatus} />
 
-        {trainingProviders.length > 0 && (
-          <>
+        {/* Sticky (see CSS), so however far down a list the visitor has
+            scrolled, the bar saying WHICH list it is -- and the way to the
+            other one -- is still on screen. */}
+        <div className="results-tabs" role="group" aria-label={t('results.label')}>
+          <button
+            type="button"
+            className={resultsTab === 'employers' ? 'active' : ''}
+            aria-pressed={resultsTab === 'employers'}
+            onClick={() => setResultsTab('employers')}
+          >
+            {t('header.employers')}
+            <span className="results-tab-count">{visibleEmployers.length}</span>
+          </button>
+          {trainingProviders.length > 0 && (
             <button
               type="button"
-              className="sidebar-header training-header"
-              onClick={() => setTrainingListOpen(o => !o)}
-              aria-expanded={trainingListOpen}
+              className={`training-tab${resultsTab === 'training' ? ' active' : ''}`}
+              aria-pressed={resultsTab === 'training'}
+              onClick={() => setResultsTab('training')}
             >
-              <h2>
-                <span className={`chevron${trainingListOpen ? ' open' : ''}`}>&#9656;</span>
-                {t('training.title')}
-              </h2>
-              <p>{t('header.locations', { count: visibleTrainingProviders.length })}</p>
+              {t('results.training')}
+              <span className="results-tab-count">{visibleTrainingProviders.length}</span>
             </button>
-            {trainingListOpen && (
+          )}
+        </div>
+
+        {resultsTab === 'training' && (
+          <>
+            <p className="results-note">{t('filter.training.desc')}</p>
+            {visibleTrainingProviders.length === 0 && (
+              <div className="results-empty">
+                <p>{t('results.noTraining')}</p>
+                {visibleEmployers.length > 0 && (
+                  <button type="button" onClick={() => setResultsTab('employers')}>
+                    {t('results.seeEmployers', { count: visibleEmployers.length })}
+                  </button>
+                )}
+              </div>
+            )}
             <div className="employer-list training-list">
-              {visibleTrainingProviders.map((feature, i) => {
+              {visibleTrainingProviders.map(feature => {
                 const {
                   provider, category, address, credential_focus,
                   cost_notes, homepage_url, program_page_url,
@@ -1157,12 +1233,15 @@ function App() {
                 const link = program_page_url || homepage_url
                 return (
                   <div
-                    key={i}
+                    key={provider}
                     ref={el => { itemRefs.current[`training:${provider}`] = el }}
                     className={`employer-item training-item${isActive ? ' active' : ''}${zone !== 'Southwest Detroit' ? ' out-of-scope' : ''}`}
                     onClick={() => handleSelectTraining(feature)}
                   >
-                    <div className="company-name">{provider}</div>
+                    {/* A real button, so the row can be reached and picked
+                        from the keyboard; its click bubbles to the row's own
+                        handler, so mouse and keyboard do the same thing. */}
+                    <button type="button" className="company-name" aria-pressed={isActive}>{provider}</button>
                     {zone !== 'Southwest Detroit' && (
                       <div className={`scope-tag ${zoneClass(zone)}`} title={hint(zone)}>
                         {label(zone)}
@@ -1192,12 +1271,28 @@ function App() {
                 )
               })}
             </div>
-            )}
           </>
         )}
 
+        {resultsTab === 'employers' && (
+        <>
+        <p className="results-note">
+          {t('header.locations', { count: visibleEmployers.length })}
+          {swVisible !== visibleEmployers.length && <> · {t('header.inSouthwest', { count: swVisible })}</>}
+          {visibleEmployers.length > 0 && <>. {t('results.employersNote')}</>}
+        </p>
+        {visibleEmployers.length === 0 && (
+          <div className="results-empty">
+            <p>{t('results.noEmployers')}</p>
+            {visibleTrainingProviders.length > 0 && (
+              <button type="button" onClick={() => setResultsTab('training')}>
+                {t('results.seeTraining', { count: visibleTrainingProviders.length })}
+              </button>
+            )}
+          </div>
+        )}
         <div className="employer-list">
-          {visibleEmployers.map((feature, i) => {
+          {visibleEmployers.map(feature => {
             const {
               company, category, sub_category, open_job_count,
               job_titles, apply_urls, job_educations, job_descriptions,
@@ -1226,12 +1321,12 @@ function App() {
               : (feature.properties.education_confidence || '')
             return (
               <div
-                key={i}
+                key={company}
                 ref={el => { itemRefs.current[`employer:${company}`] = el }}
                 className={`employer-item${isActive ? ' active' : ''}${zone !== 'Southwest Detroit' ? ' out-of-scope' : ''}`}
                 onClick={() => handleSelect(feature)}
               >
-                <div className="company-name">{company}</div>
+                <button type="button" className="company-name" aria-expanded={isActive}>{company}</button>
                 {zone !== 'Southwest Detroit' && (
                   <div className={`scope-tag ${zoneClass(zone)}`} title={hint(zone)}>
                     {label(zone)}
@@ -1332,7 +1427,10 @@ function App() {
             )
           })}
         </div>
+        </>
+        )}
       </div>
+      {helpOpen && <HelpDialog onClose={closeHelp} />}
     </div>
   )
 }

@@ -37,6 +37,7 @@ export const UI = {
     'view.list': 'List',
     'view.map': 'Map',
 
+    'header.title': 'Jobs & training',
     'header.employers': 'Employers',
     'header.locations': { one: '{count} location', other: '{count} locations' },
     'header.inSouthwest': '{count} in Southwest Detroit',
@@ -48,20 +49,45 @@ export const UI = {
     'feedback.close': 'Close',
     'feedback.frameTitle': 'Feedback form',
 
+    // The "How to use this map" box (Help.jsx). It opens by itself on a first
+    // visit and from the button on the map after that.
+    'help.button': 'How to use this map',
+    'help.title': 'How to use this map',
+    'help.intro': 'This map shows employers and job-training providers in and around Southwest Detroit, with the jobs they have open right now.',
+    'help.moveTitle': 'Getting around',
+    'help.move.drag': 'Drag the map to move it.',
+    'help.move.zoom': 'Zoom with the + and − buttons, the mouse wheel, or by pinching on a phone.',
+    'help.move.click': 'Click or tap a dot to see the employer or school, its address and whether it is hiring.',
+    'help.move.list': 'The list shows the same places. Pick one to see its open jobs and find it on the map.',
+    'help.symbolsTitle': 'What you see on the map',
+    'help.symbol.hiring': 'Large dot: an employer with open jobs right now.',
+    'help.symbol.notHiring': 'Small, faint dot: an employer with no jobs posted today.',
+    'help.symbol.color': 'The color of a dot is the employer’s industry.',
+    'help.symbol.area': 'Solid dots are in Southwest Detroit. The farther away a place is, the more hollow its dot.',
+    'help.symbol.training': 'Graduation cap: a training provider. It is a school or program, not an employer.',
+    'help.symbol.transit': 'Lines: bus and rail routes, when Transit is turned on.',
+    'help.layersTitle': 'Layers and filters',
+    'help.layersIntro': 'Use the panel beside the map to choose what is shown. Everything starts turned on except Transit.',
+    'help.gotIt': 'Got it',
+    'help.close': 'Close',
+
     'search.title': 'Search',
     'search.placeholder': 'Employer or job title',
     'search.clear': 'Clear search',
     'search.matches': { one: '{count} match across all categories', other: '{count} matches across all categories' },
     'search.none': 'No matches. Try an employer name or a job title such as "driver".',
     'search.matchingJobs': { one: '{count} matching job', other: '{count} matching jobs' },
+    'search.desc': 'Type an employer, a job title such as “driver”, or a training subject. Search looks in every industry, even ones you turned off.',
 
     'hiring.only': 'Hiring now only',
+    'hiring.desc': 'Hides employers that have no jobs posted right now.',
     'hiring.now': 'Hiring now',
     'hiring.none': 'No current listings',
     'hiring.nowWithCount': { one: 'Hiring now · {count} open job', other: 'Hiring now · {count} open jobs' },
     'hiring.noneLong': 'No current job listings',
 
     'zip.title': 'Near a ZIP code',
+    'zip.desc': 'Shows only employers within a few miles of a ZIP code, nearest first.',
     'zip.placeholder': 'e.g. 48210',
     'zip.radius': '{miles} mi',
     'zip.loading': 'Looking up {zip}…',
@@ -71,8 +97,14 @@ export const UI = {
 
     'filter.education': 'Education Level',
     'filter.area': 'Area',
-    'filter.category': 'Category',
+    'filter.category': 'Employers by industry',
     'filter.transit': 'Transit',
+    // One line under each layer's name, saying what the layer is.
+    'filter.education.desc': 'The least schooling an employer asks for in its open jobs.',
+    'filter.area.desc': 'How close a place is to Southwest Detroit.',
+    'filter.category.desc': 'One dot per employer. The dot’s color is its industry.',
+    'filter.training.desc': 'Schools, colleges and community programs that teach job skills. They are places to train, not employers.',
+    'filter.transit.desc': 'Bus and rail lines, to check whether you can get there without a car.',
     'filter.shown': '{active}/{total} shown',
     'filter.selectAll': 'Select all',
     'filter.clearAll': 'Clear all',
@@ -93,6 +125,15 @@ export const UI = {
     'training.badge': 'Training provider',
     'training.programmePage': 'Programme page',
 
+    // The two lists under the filters: a pair of tabs, one list at a time.
+    'results.label': 'List to show',
+    'results.training': 'Training',
+    'results.employersNote': 'Pick an employer to see its open jobs.',
+    'results.noEmployers': 'No employers match the filters above.',
+    'results.noTraining': 'No training providers match the filters above.',
+    'results.seeTraining': { one: 'Show {count} training provider', other: 'Show {count} training providers' },
+    'results.seeEmployers': { one: 'Show {count} employer', other: 'Show {count} employers' },
+
     'jobs.open': { one: '{count} open job', other: '{count} open jobs' },
     'jobs.apply': 'Apply',
     'jobs.applyTitle': 'Open this posting',
@@ -112,8 +153,8 @@ export const UI = {
     'popup.seeJobsInList': 'See jobs in list',
     'popup.website': 'Website',
 
-    'empty.title': 'Select a job or training provider',
-    'empty.hint': 'Search, or turn on a category, to see jobs and training providers here.',
+    'empty.title': 'Nothing to show',
+    'empty.hint': 'No places match the filters. Turn on an industry or a type of training provider, or clear a filter.',
     'empty.noMatchTitle': 'No matches',
     'empty.noMatchHint': 'Nothing matches that search. Try an employer name or a job title.',
   },
@@ -126,6 +167,7 @@ export const UI = {
     'view.list': 'Lista',
     'view.map': 'Mapa',
 
+    'header.title': 'Empleo y capacitación',
     'header.employers': 'Empleadores',
     'header.locations': { one: '{count} ubicación', other: '{count} ubicaciones' },
     'header.inSouthwest': '{count} en el suroeste de Detroit',
@@ -137,20 +179,43 @@ export const UI = {
     'feedback.close': 'Cerrar',
     'feedback.frameTitle': 'Formulario de comentarios',
 
+    'help.button': 'Cómo usar este mapa',
+    'help.title': 'Cómo usar este mapa',
+    'help.intro': 'Este mapa muestra empleadores y centros de capacitación en el suroeste de Detroit y sus alrededores, con las vacantes que tienen abiertas ahora.',
+    'help.moveTitle': 'Cómo moverte',
+    'help.move.drag': 'Arrastra el mapa para moverlo.',
+    'help.move.zoom': 'Acerca o aleja con los botones + y −, con la rueda del ratón o pellizcando la pantalla del teléfono.',
+    'help.move.click': 'Haz clic o toca un punto para ver el empleador o la escuela, su dirección y si está contratando.',
+    'help.move.list': 'La lista muestra los mismos lugares. Elige uno para ver sus vacantes y encontrarlo en el mapa.',
+    'help.symbolsTitle': 'Qué ves en el mapa',
+    'help.symbol.hiring': 'Punto grande: un empleador con vacantes abiertas ahora.',
+    'help.symbol.notHiring': 'Punto pequeño y tenue: un empleador sin vacantes publicadas hoy.',
+    'help.symbol.color': 'El color del punto indica el sector del empleador.',
+    'help.symbol.area': 'Los puntos sólidos están en el suroeste de Detroit. Mientras más lejos está un lugar, más hueco se ve su punto.',
+    'help.symbol.training': 'Birrete: un centro de capacitación. Es una escuela o un programa, no un empleador.',
+    'help.symbol.transit': 'Líneas: rutas de autobús y tren, cuando activas Transporte público.',
+    'help.layersTitle': 'Capas y filtros',
+    'help.layersIntro': 'Usa el panel junto al mapa para elegir qué se muestra. Todo empieza activado, menos Transporte público.',
+    'help.gotIt': 'Entendido',
+    'help.close': 'Cerrar',
+
     'search.title': 'Buscar',
     'search.placeholder': 'Empleador o puesto',
     'search.clear': 'Borrar búsqueda',
     'search.matches': { one: '{count} resultado en todas las categorías', other: '{count} resultados en todas las categorías' },
     'search.none': 'Sin resultados. Prueba con el nombre de un empleador o con un puesto, como "soldador".',
     'search.matchingJobs': { one: '{count} vacante coincide', other: '{count} vacantes coinciden' },
+    'search.desc': 'Escribe un empleador, un puesto como «chofer» o un tema de capacitación. La búsqueda revisa todos los sectores, incluso los que desactivaste.',
 
     'hiring.only': 'Solo los que están contratando',
+    'hiring.desc': 'Oculta a los empleadores que no tienen vacantes publicadas en este momento.',
     'hiring.now': 'Contratando ahora',
     'hiring.none': 'Sin vacantes publicadas',
     'hiring.nowWithCount': { one: 'Contratando ahora · {count} vacante', other: 'Contratando ahora · {count} vacantes' },
     'hiring.noneLong': 'Sin vacantes publicadas por ahora',
 
     'zip.title': 'Cerca de un código postal',
+    'zip.desc': 'Muestra solo los empleadores a pocas millas de un código postal, del más cercano al más lejano.',
     'zip.placeholder': 'p. ej. 48210',
     'zip.radius': '{miles} mi',
     'zip.loading': 'Buscando {zip}…',
@@ -160,8 +225,13 @@ export const UI = {
 
     'filter.education': 'Nivel de estudios',
     'filter.area': 'Zona',
-    'filter.category': 'Categoría',
+    'filter.category': 'Empleadores por sector',
     'filter.transit': 'Transporte público',
+    'filter.education.desc': 'El nivel de estudios más bajo que pide un empleador en sus vacantes.',
+    'filter.area.desc': 'Qué tan cerca está un lugar del suroeste de Detroit.',
+    'filter.category.desc': 'Un punto por empleador. El color del punto indica su sector.',
+    'filter.training.desc': 'Escuelas, colegios y programas comunitarios que enseñan oficios y habilidades para el trabajo. Son lugares para capacitarse, no empleadores.',
+    'filter.transit.desc': 'Líneas de autobús y tren, para saber si puedes llegar sin auto.',
     'filter.shown': '{active}/{total} visibles',
     'filter.selectAll': 'Seleccionar todo',
     'filter.clearAll': 'Quitar todo',
@@ -182,6 +252,14 @@ export const UI = {
     'training.badge': 'Centro de capacitación',
     'training.programmePage': 'Página del programa',
 
+    'results.label': 'Lista que se muestra',
+    'results.training': 'Capacitación',
+    'results.employersNote': 'Elige un empleador para ver sus vacantes.',
+    'results.noEmployers': 'Ningún empleador coincide con los filtros de arriba.',
+    'results.noTraining': 'Ningún centro de capacitación coincide con los filtros de arriba.',
+    'results.seeTraining': { one: 'Ver {count} centro de capacitación', other: 'Ver {count} centros de capacitación' },
+    'results.seeEmployers': { one: 'Ver {count} empleador', other: 'Ver {count} empleadores' },
+
     'jobs.open': { one: '{count} vacante', other: '{count} vacantes' },
     'jobs.apply': 'Solicitar',
     'jobs.applyTitle': 'Abrir este anuncio',
@@ -200,15 +278,16 @@ export const UI = {
     'popup.seeJobsInList': 'Ver vacantes en la lista',
     'popup.website': 'Sitio web',
 
-    'empty.title': 'Elige un empleo o un centro de capacitación',
-    'empty.hint': 'Busca, o activa una categoría, para ver aquí empleos y centros de capacitación.',
+    'empty.title': 'Nada que mostrar',
+    'empty.hint': 'Ningún lugar coincide con los filtros. Activa un sector o un tipo de centro de capacitación, o quita un filtro.',
     'empty.noMatchTitle': 'Sin resultados',
     'empty.noMatchHint': 'Nada coincide con esa búsqueda. Prueba con el nombre de un empleador o con un puesto.',
   },
 }
 
-// Longer explanations of a data value (shown as a hover title on the Area and
-// Education filters and tags). Keyed by the exact English value in the data.
+// Longer explanations of a data value (shown as a second line under each Area
+// and Education toggle, and as a hover title on the area tags in the list).
+// Keyed by the exact English value in the data.
 export const HINTS = {
   en: {
     'Southwest Detroit': 'Mexicantown, Springwells, Corktown, Boynton and Oakwood Heights',

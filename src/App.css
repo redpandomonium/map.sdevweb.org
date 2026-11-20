@@ -41,11 +41,12 @@
 }
 
 /* --- Map empty state -------------------------------------------------------
-   Shown until something is selected -- resting state hides every category by
-   default (see the seeding effect in App.jsx), so without this the map would
-   just be a blank basemap, which reads as broken rather than "nothing picked
-   yet". pointer-events: none on the wrapper so the map underneath stays fully
-   pannable/zoomable; the card itself doesn't need to catch clicks either. */
+   Shown when the filters or a search leave nothing on the map (everything is
+   on by default, so this takes a deliberate "clear all" or an unmatched
+   search). Without it that state is a blank basemap, which reads as broken
+   rather than "nothing matches". pointer-events: none on the wrapper so the
+   map underneath stays fully pannable/zoomable; the card itself doesn't need
+   to catch clicks either. */
 .map-empty-state {
   position: absolute;
   inset: 0;
@@ -58,7 +59,7 @@
 }
 
 .map-empty-state-card {
-  max-width: 280px;
+  max-width: 320px;
   text-align: center;
   background: rgba(26, 27, 34, 0.85);
   border: 1px solid #2e303a;
@@ -69,20 +70,22 @@
 
 .map-empty-state-title {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: #f3f4f6;
 }
 
 .map-empty-state-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
-  color: #9ca3af;
+  color: #d1d5db;
 }
 
 .sidebar {
-  width: clamp(220px, 18vw, 340px);
+  /* Wide enough for 14px labels without truncating the longer industry names
+     (it was clamp(220px, 18vw, 340px) with 10-11px type). */
+  width: clamp(300px, 24vw, 400px);
   flex-shrink: 0;
   background: #1a1b22;
   color: #d1d5db;
@@ -113,22 +116,30 @@
 }
 
 .sidebar-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
   padding: 16px;
   border-bottom: 1px solid #2e303a;
   flex-shrink: 0;
 }
 
+.sidebar-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
 .sidebar-header h2 {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #f3f4f6;
   letter-spacing: 0;
 }
 
 .sidebar-header p {
-  font-size: 12px;
-  color: #6b7280;
+  font-size: 13px;
+  color: #9ca3af;
 }
 
 .employer-list {
@@ -136,6 +147,8 @@
 }
 
 .employer-item {
+  /* Clears the sticky list tabs when a row is scrolled into view. */
+  scroll-margin-top: 56px;
   padding: 12px 16px;
   cursor: pointer;
   border-bottom: 1px solid #23242d;
@@ -152,20 +165,30 @@
   padding-left: 13px;
 }
 
+/* A <button> (so a row can be picked from the keyboard) reset to look like
+   the plain heading it used to be. Long names wrap rather than being cut off
+   with an ellipsis -- a truncated name can't be read at any text size. */
 .employer-item .company-name {
-  font-size: 13px;
+  display: block;
+  width: 100%;
+  margin: 0 0 3px;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.35;
   color: #f3f4f6;
-  margin-bottom: 3px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .category-swatch {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -174,21 +197,17 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 1.4;
   color: #9ca3af;
   margin-bottom: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .employer-item .sub-category-line {
-  font-size: 10px;
-  color: #6b7280;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #9ca3af;
   margin-bottom: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* --- Transit overlay filter ------------------------------------------------
@@ -200,29 +219,23 @@
 
 .transit-note {
   margin: 4px 8px 0;
-  font-size: 10px;
-  color: #6b7280;
+  font-size: 12px;
+  color: #9ca3af;
 }
 
 /* --- Feedback ---------------------------------------------------------------
-   Button floats top-right in the sidebar header (visible on the mobile List
+   Button sits at the right of the sidebar header (visible on the mobile List
    tab too); the dialog is a full-window overlay above the map (z 1000 logo,
    so 2000) holding the embedded Google Form. */
-.sidebar-header {
-  position: relative;
-}
-
 .feedback-button {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  padding: 4px 10px;
+  flex-shrink: 0;
+  padding: 5px 10px;
   background: #22232e;
   border: 1px solid #3a3c4a;
   border-radius: 6px;
   color: #d1d5db;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
@@ -268,14 +281,14 @@
 .feedback-dialog-header h2 {
   flex: 1;
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
   color: #f3f4f6;
   letter-spacing: 0;
 }
 
 .feedback-open-tab {
-  font-size: 11px;
+  font-size: 13px;
   color: #60a5fa;
   text-decoration: none;
   white-space: nowrap;
@@ -324,8 +337,8 @@
 
 .filter-section-header {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 8px;
   width: 100%;
   padding: 10px 12px;
   background: none;
@@ -333,18 +346,19 @@
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  color: #9ca3af;
+  color: #d1d5db;
   transition: color 0.15s;
 }
 
 .filter-section-header:hover {
-  color: #d1d5db;
+  color: #f3f4f6;
 }
 
 .filter-section-header .chevron {
-  font-size: 9px;
+  font-size: 11px;
+  line-height: 18px; /* centres it on the title's first line */
   transition: transform 0.15s;
-  color: #6b7280;
+  color: #9ca3af;
   flex-shrink: 0;
 }
 
@@ -352,18 +366,37 @@
   transform: rotate(90deg);
 }
 
-.filter-section-title {
+.filter-section-heading {
   flex: 1;
-  font-size: 10px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* What the layer is, in a sentence. Shown whether the section is open or
+   not, so nobody has to open one to find out what it would do. */
+.filter-section-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 400;
+  color: #9ca3af;
+}
+
+.filter-section-title {
+  line-height: 18px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-weight: 600;
 }
 
 .filter-section-badge {
-  font-size: 9px;
-  color: #6b7280;
+  font-size: 11px;
+  color: #9ca3af;
   font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .filter-section-body {
@@ -381,11 +414,11 @@
 }
 
 .zip-filter-title {
-  font-size: 10px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-weight: 600;
-  color: #9ca3af;
+  color: #d1d5db;
   margin-bottom: 8px;
 }
 
@@ -404,7 +437,7 @@
   border-radius: 6px;
   color: #f3f4f6;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .zip-input:focus {
@@ -413,7 +446,7 @@
 }
 
 .zip-input::placeholder {
-  color: #6b7280;
+  color: #9ca3af;
 }
 
 .zip-radius-row {
@@ -429,7 +462,7 @@
   border-radius: 6px;
   color: #9ca3af;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -447,8 +480,8 @@
 
 .zip-status {
   margin: 0;
-  font-size: 11px;
-  color: #6b7280;
+  font-size: 13px;
+  color: #9ca3af;
 }
 
 .zip-status.zip-error {
@@ -456,7 +489,7 @@
 }
 
 .employer-item .zip-distance-line {
-  font-size: 10px;
+  font-size: 12px;
   color: #689cca;
   margin-bottom: 4px;
 }
@@ -464,8 +497,8 @@
 /* When the job listings were last refreshed (sidebar header). */
 .sidebar-header .updated-line {
   margin-top: 4px;
-  font-size: 10px;
-  color: #6b7280;
+  font-size: 12px;
+  color: #9ca3af;
 }
 
 /* --- Language toggle --------------------------------------------------------
@@ -493,7 +526,7 @@
   border: none;
   color: #9ca3af;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
@@ -521,10 +554,10 @@
    underneath are the employer's own wording. */
 .job-language-note {
   margin: 8px 0 0;
-  font-size: 10px;
+  font-size: 12px;
   font-style: italic;
   line-height: 1.4;
-  color: #6b7280;
+  color: #9ca3af;
 }
 
 /* --- Search ---------------------------------------------------------------
@@ -560,7 +593,7 @@
   background: none;
   border: none;
   color: #9ca3af;
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1;
   cursor: pointer;
 }
@@ -572,7 +605,7 @@
 
 .employer-item .search-match-line {
   margin-top: 6px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   color: #9cc4e8;
 }
@@ -603,24 +636,45 @@
   background: #22232e;
 }
 
-.hiring-toggle-box {
+/* The on/off box shared by "Hiring now only" and every layer toggle. The
+   empty box's border is light enough (4.9:1 on the panel) to be seen as a
+   box; filled, it carries a dark tick, so on vs off never rests on colour or
+   on brightness alone. */
+.toggle-box {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   box-sizing: border-box;
-  border: 1px solid #4b5563;
+  border: 1.5px solid #8b93a1;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 700;
   line-height: 1;
   color: #0f1014;
 }
 
-.hiring-toggle.active .hiring-toggle-box {
+.scope-item:not(.inactive) .toggle-box {
+  background: #9cc4e8;
+  border-color: #9cc4e8;
+}
+
+.hiring-toggle.active .toggle-box {
   background: #66b245;
   border-color: #66b245;
+}
+
+.hiring-toggle .scope-label {
+  flex: 1;
+  font-size: 14px;
+}
+
+.hiring-toggle .scope-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #9ca3af;
 }
 
 /* Mirrors HIRING_STYLE in App.jsx: 8px vs 5px radius, the small one faded. */
@@ -629,7 +683,7 @@
   flex-wrap: wrap;
   gap: 4px 14px;
   padding: 6px 8px 0;
-  font-size: 10px;
+  font-size: 12px;
   color: #9ca3af;
 }
 
@@ -675,17 +729,17 @@
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #6b7280;
+  color: #9ca3af;
   font-weight: 600;
   padding: 0 8px 6px;
 }
 
 .scope-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   width: 100%;
-  padding: 4px 8px;
+  padding: 6px 8px;
   background: none;
   border: none;
   border-radius: 4px;
@@ -700,56 +754,88 @@
   background: #22232e;
 }
 
-.scope-item .scope-marker {
-  width: 9px;
-  height: 9px;
+/* Every row is laid out against a 20px first line (the label's line-height),
+   so a row whose hint wraps to three lines still has its box, sample and
+   count level with the label. The margins below centre each sample on it. */
+.scope-item .toggle-box { margin-top: 2px; }
+.scope-item .category-swatch { width: 12px; height: 12px; margin-top: 4px; }
+.scope-item .transit-swatch { margin-top: 7px; }
+
+.scope-marker {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   flex-shrink: 0;
   box-sizing: border-box;
 }
 
+.scope-item .scope-marker { margin-top: 4px; }
+
 /* Fill steps down with distance from Southwest Detroit, matching the markers. */
-.scope-item.zone-southwest-detroit .scope-marker {
+.zone-southwest-detroit .scope-marker {
   background: #9ca3af;
   border: 1px solid #9ca3af;
 }
 
-.scope-item.zone-around-southwest-detroit .scope-marker {
+.zone-around-southwest-detroit .scope-marker {
   background: rgba(156, 163, 175, 0.55);
   border: 1px solid #9ca3af;
 }
 
-.scope-item.zone-detroit .scope-marker {
+.zone-detroit .scope-marker {
   background: rgba(156, 163, 175, 0.2);
   border: 1.5px solid #9ca3af;
 }
 
-.scope-item.zone-outside-the-area .scope-marker {
+.zone-outside-the-area .scope-marker {
   background: transparent;
   border: 1.5px dashed #9ca3af;
 }
 
-.scope-item .scope-label {
+.scope-text {
   flex: 1;
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scope-item .scope-label {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The longer explanation of a row (which neighbourhoods an area covers, what
+   an education level means). It used to be a hover title only, which a phone
+   never shows. */
+.scope-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #9ca3af;
 }
 
 .scope-item .scope-count {
-  font-size: 10px;
-  color: #6b7280;
+  font-size: 12px;
+  color: #9ca3af;
   font-weight: 600;
+  line-height: 20px;
 }
 
-.scope-item.inactive {
-  opacity: 0.4;
+/* Off: the tick box is empty and the sample fades. The text itself stays at
+   full strength (it was the whole row at 40%, about 3:1 against the panel) --
+   an off layer is still something to read and turn back on. */
+.scope-item.inactive .scope-label {
+  color: #9ca3af;
 }
 
-.sidebar-header .corridor-count {
-  color: #6b7280;
+.scope-item.inactive .scope-marker,
+.scope-item.inactive .category-swatch,
+.scope-item.inactive .transit-swatch,
+.scope-item.inactive .edu-bar,
+.scope-item.inactive .unclassified-marker {
+  opacity: 0.55;
 }
+
 
 /* Sidebar entries for employers outside the corridor. */
 .employer-item.out-of-scope .company-name {
@@ -758,7 +844,7 @@
 
 .employer-item .scope-tag {
   display: inline-block;
-  font-size: 9px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-weight: 600;
@@ -770,6 +856,7 @@
 /* Education tier. A filled bar length reads as "how much you need" without
    implying one tier is better than another. */
 .scope-item .edu-bar {
+  margin-top: 8px;
   width: 14px;
   height: 4px;
   border-radius: 2px;
@@ -798,20 +885,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   border-radius: 3px;
-  border: 1px dashed #6b7280;
-  color: #6b7280;
-  font-size: 9px;
+  border: 1px dashed #9ca3af;
+  color: #9ca3af;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
 }
 
 .employer-item .edu-badge {
   display: inline-block;
-  font-size: 10px;
+  font-size: 12px;
   padding: 2px 6px;
   border-radius: 10px;
   font-weight: 600;
@@ -839,7 +927,7 @@
    was the earlier bug this un-does. */
 .employer-item .edu-badge.edu-no-listings {
   background: #23242d;
-  color: #6b7280;
+  color: #9ca3af;
 }
 
 .employer-item .edu-badge.edu-unclassified {
@@ -849,7 +937,7 @@
 
 .employer-item .edu-badge.edu-unclear {
   background: #2a2a2a;
-  color: #8b8f98;
+  color: #a9adb6;
 }
 
 .employer-item .scope-tag.zone-around-southwest-detroit {
@@ -864,87 +952,32 @@
 
 .employer-item .scope-tag.zone-outside-the-area {
   background: #2e2426;
-  color: #b3706f;
+  color: #d39392;
 }
 
 .category-select-all {
   display: block;
-  margin: 0 8px 6px auto;
-  padding: 0;
+  margin: 0 8px 4px auto;
+  padding: 4px 0;
   background: none;
   border: none;
   cursor: pointer;
   font-family: inherit;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #7c9cf5;
+  color: #9cc4e8;
   transition: color 0.15s;
 }
 
 .category-select-all:hover {
-  color: #a5bbf8;
-}
-
-.category-legend {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  max-height: 240px;
-  overflow-y: auto;
-}
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 4px 8px;
-  background: none;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-family: inherit;
-  text-align: left;
-  color: #d1d5db;
-  transition: background 0.15s;
-}
-
-.legend-item:hover {
-  background: #22232e;
-}
-
-.legend-item .category-swatch {
-  width: 9px;
-  height: 9px;
-}
-
-.legend-item .legend-label {
-  flex: 1;
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.legend-item .legend-count {
-  font-size: 10px;
-  color: #6b7280;
-  font-weight: 600;
-}
-
-.legend-item.inactive {
-  opacity: 0.4;
-}
-
-.legend-item.inactive .category-swatch {
-  opacity: 0.5;
+  color: #cfe3f5;
+  text-decoration: underline;
 }
 
 .employer-item .job-badge {
   display: inline-block;
-  font-size: 10px;
+  font-size: 12px;
   padding: 2px 6px;
   border-radius: 10px;
   background: #1e3a2e;
@@ -954,7 +987,7 @@
 
 .employer-item .job-badge.no-jobs {
   background: #2e2e2e;
-  color: #6b7280;
+  color: #9ca3af;
 }
 
 .job-titles-list {
@@ -966,7 +999,7 @@
 }
 
 .job-titles-list li {
-  font-size: 11px;
+  font-size: 13px;
   color: #d1d5db;
   padding: 3px 0;
   border-bottom: 1px solid #23242d;
@@ -999,8 +1032,8 @@
 }
 
 .job-desc-toggle {
-  font-size: 8px;
-  color: #6b7280;
+  font-size: 10px;
+  color: #9ca3af;
   flex-shrink: 0;
   transition: transform 0.15s;
 }
@@ -1011,7 +1044,7 @@
 
 .job-edu-badge {
   display: inline-block;
-  font-size: 9px;
+  font-size: 11px;
   padding: 1px 6px;
   border-radius: 8px;
   font-weight: 600;
@@ -1020,7 +1053,7 @@
 }
 
 .job-apply-link {
-  font-size: 10px;
+  font-size: 12px;
   color: #60a5fa;
   text-decoration: none;
   white-space: nowrap;
@@ -1050,11 +1083,11 @@
 
 .job-edu-badge.edu-unclear {
   background: #2a2a2a;
-  color: #8b8f98;
+  color: #a9adb6;
 }
 
 .job-description {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
   color: #9ca3af;
   background: #15161c;
@@ -1065,8 +1098,7 @@
 }
 
 /* --- Training-provider entries ---------------------------------------------
-   A second dataset mixed into the same Category legend/filter as employers
-   (see trainingCategories in App.jsx) rather than a separate toggle. The
+   A second dataset with its own filter panel and its own list tab. The
    amber fill comes from TRAINING_PROVIDER_COLOR via inline style, same as an
    employer's category-swatch -- one color, one source of truth. This
    stylesheet only owns shape/layout: square-ish, not round, echoing the pin
@@ -1074,43 +1106,6 @@
 
 .training-swatch {
   border-radius: 3px;
-}
-
-/* training-header is a <button> now (collapsible), not a plain div -- reset
-   the browser's default button chrome back to how .sidebar-header looked. */
-.sidebar-header.training-header {
-  border-top: 1px solid #2e303a;
-  width: 100%;
-  display: block;
-  background: none;
-  border-left: none;
-  border-right: none;
-  border-bottom: 1px solid #2e303a;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.sidebar-header.training-header:hover {
-  background: #1e1f28;
-}
-
-.sidebar-header.training-header h2 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sidebar-header.training-header .chevron {
-  font-size: 10px;
-  color: #6b7280;
-  flex-shrink: 0;
-  transition: transform 0.15s;
-}
-
-.sidebar-header.training-header .chevron.open {
-  transform: rotate(90deg);
 }
 
 .training-item.active {
@@ -1123,8 +1118,8 @@
 
 .credential-tags-line,
 .cost-notes-line {
-  font-size: 10px;
-  color: #6b7280;
+  font-size: 12px;
+  color: #a3b583;
   margin-bottom: 4px;
   line-height: 1.4;
 }
@@ -1154,6 +1149,8 @@
   font-size: 12px;
   line-height: 1;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .training-marker-glyph.active {
@@ -1170,7 +1167,7 @@
   border-radius: 6px;
   color: #d1d5db;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   padding: 8px 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -1179,10 +1176,15 @@
 
 .leaflet-tooltip strong {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: #f3f4f6;
   margin-bottom: 2px;
+}
+
+.leaflet-tooltip .tooltip-category {
+  display: block;
+  color: #9ca3af;
 }
 
 .leaflet-tooltip-top::before {
@@ -1223,7 +1225,7 @@
 .leaflet-popup-content {
   margin: 12px 14px;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -1237,14 +1239,17 @@
   color: #9ca3af;
 }
 
+/* :focus as well as :focus-visible -- Leaflet's own stylesheet darkens the
+   "x" to #585858 on plain :focus, which is under 2:1 on this card. */
 .leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus,
 .leaflet-container a.leaflet-popup-close-button:focus-visible {
   color: #f3f4f6;
 }
 
 .map-popup-title {
   padding-right: 22px; /* clear of the close button */
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: #f3f4f6;
   overflow-wrap: anywhere;
@@ -1257,7 +1262,7 @@
   border-radius: 10px;
   background: #2e2e2e;
   color: #9ca3af;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1279,8 +1284,8 @@
 }
 
 .map-popup-facts dt {
-  color: #6b7280;
-  font-size: 10px;
+  color: #9ca3af;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding-top: 2px;
@@ -1312,7 +1317,7 @@
   border-radius: 6px;
   color: #9cc4e8;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1325,7 +1330,7 @@
 
 .leaflet-container a.map-popup-link {
   color: #60a5fa;
-  font-size: 12px;
+  font-size: 13px;
   text-decoration: none;
 }
 
@@ -1333,6 +1338,270 @@
 .leaflet-container a.map-popup-link:focus-visible {
   color: #93c5fd;
   text-decoration: underline;
+}
+
+/* --- List tabs --------------------------------------------------------------
+   Employers | Training, one list at a time. Sticky to the top of the
+   sidebar's scroll, so the label for whichever list is on screen never
+   scrolls away. The selected tab is marked by weight and an underline as
+   well as colour. */
+.results-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-shrink: 0;
+  background: #1a1b22;
+  border-bottom: 1px solid #2e303a;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+
+.results-tabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 8px;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: #9ca3af;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.results-tabs button:hover {
+  color: #f3f4f6;
+  background: #1e1f28;
+}
+
+.results-tabs button.active {
+  color: #f3f4f6;
+  border-bottom-color: #689cca;
+}
+
+.results-tabs button.training-tab.active {
+  border-bottom-color: #e0b400; /* matches TRAINING_PROVIDER_COLOR */
+}
+
+.results-tab-count {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #2a2c38;
+  font-size: 12px;
+  color: #d1d5db;
+}
+
+.results-note {
+  padding: 10px 16px;
+  border-bottom: 1px solid #23242d;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #9ca3af;
+}
+
+.results-empty {
+  padding: 20px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #d1d5db;
+}
+
+.results-empty button {
+  margin-top: 10px;
+  padding: 7px 12px;
+  background: #1e2a3a;
+  border: 1px solid #689cca;
+  border-radius: 6px;
+  color: #9cc4e8;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.results-empty button:hover {
+  background: #26374d;
+  color: #cfe3f5;
+}
+
+/* --- "How to use this map" --------------------------------------------------
+   The button sits on the map, top right (the logo has the top left, Leaflet's
+   zoom and credit the bottom right). The box reuses the feedback form's
+   overlay and header. */
+.help-button {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 8px;
+  background: rgba(26, 27, 34, 0.94);
+  border: 1px solid #4b5563;
+  border-radius: 20px;
+  color: #f3f4f6;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.help-button:hover {
+  background: #2a2c38;
+  border-color: #9cc4e8;
+}
+
+.help-button-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #9cc4e8;
+  color: #0f1014;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(580px, 100%);
+  max-height: min(760px, 100%);
+  background: #1a1b22;
+  border: 1px solid #2e303a;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  color: #d1d5db;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.help-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 4px;
+}
+
+.help-body h3 {
+  margin: 18px 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f3f4f6;
+}
+
+.help-list {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.help-list li {
+  margin-bottom: 4px;
+}
+
+.help-symbols {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-symbols li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+/* One fixed-width column for the samples, so the explanations line up. */
+.help-symbol {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 64px;
+}
+
+.help-symbol .category-swatch {
+  width: 12px;
+  height: 12px;
+}
+
+.help-layers {
+  margin: 8px 0 0;
+}
+
+.help-layers > div {
+  padding: 7px 0;
+  border-top: 1px solid #2e303a;
+}
+
+.help-layers dt {
+  font-weight: 600;
+  color: #f3f4f6;
+}
+
+.help-layers dd {
+  margin: 0;
+  color: #b9bfca;
+}
+
+.help-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 18px;
+  border-top: 1px solid #2e303a;
+}
+
+.help-done {
+  min-width: 96px;
+  padding: 9px 18px;
+  background: #9cc4e8;
+  border: none;
+  border-radius: 6px;
+  color: #0f1014;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.help-done:hover {
+  background: #cfe3f5;
+}
+
+/* --- Keyboard focus ---------------------------------------------------------
+   One visible ring for everything that can be tabbed to. Several controls
+   here had `outline: none` or relied on the browser's default ring, which is
+   dark blue and all but invisible on this panel. */
+.app-container button:focus-visible,
+.app-container a:focus-visible,
+.app-container input:focus-visible,
+.help-dialog button:focus-visible,
+.feedback-dialog button:focus-visible,
+.feedback-dialog a:focus-visible,
+.leaflet-container .leaflet-interactive:focus-visible,
+.leaflet-container .leaflet-marker-icon:focus-visible {
+  outline: 2px solid #f3f4f6;
+  outline-offset: 2px;
+}
+
+.sidebar button:focus-visible,
+.sidebar input:focus-visible {
+  outline-offset: -2px; /* inside the row: the sidebar clips anything outside it */
 }
 
 /* =============================================================================
@@ -1385,9 +1654,9 @@
     background: #1a1b22;
     border: none;
     border-bottom: 2px solid transparent;
-    color: #6b7280;
+    color: #9ca3af;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
   }
@@ -1395,6 +1664,51 @@
   .mobile-view-toggle button.active {
     color: #f3f4f6;
     border-bottom-color: #689cca;
+  }
+
+  /* The "?" that reopens the how-to box. It lives in the tab bar on a phone
+     -- reachable from the List and the Map tab alike -- so the full-width
+     button on the map itself is not needed as well. `.mobile-view-toggle
+     button` above would stretch it to tab width, hence the resets. */
+  .map-wrapper .help-button {
+    display: none;
+  }
+
+  .mobile-view-toggle .help-button {
+    position: static;
+    flex: none;
+    align-self: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+    background: #1a1b22;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .help-button-mark {
+    width: 24px;
+    height: 24px;
+    font-size: 15px;
+  }
+
+  .help-overlay {
+    padding: 0;
+  }
+
+  .help-dialog {
+    width: 100%;
+    max-height: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+  }
+
+  .help-done {
+    min-height: 44px;
+    flex: 1;
   }
 
   /* The EN/ES pair at the end of the tab bar. `.mobile-view-toggle button`
@@ -1414,16 +1728,12 @@
     padding: 0 10px;
     border-bottom: none;
     background: none;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .mobile-view-toggle .language-toggle button.active {
     background: #1e2a3a;
     color: #9cc4e8;
-  }
-
-  .job-language-note {
-    font-size: 11px;
   }
 
   /* --- Touch targets (44px minimum) ------------------------------------------ */
@@ -1432,9 +1742,14 @@
     padding: 15px 12px;
   }
 
-  .scope-item,
-  .legend-item {
+  .scope-item {
     min-height: 44px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .category-select-all {
+    min-height: 40px;
   }
 
   .zip-input {
@@ -1461,14 +1776,14 @@
   .map-popup-button {
     min-height: 40px;
     padding: 8px 14px;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .leaflet-container a.map-popup-link {
     display: inline-flex;
     align-items: center;
     min-height: 40px;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .leaflet-container a.leaflet-popup-close-button {
@@ -1485,7 +1800,7 @@
   .feedback-button {
     min-height: 40px;
     padding: 8px 14px;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .feedback-open-tab {
@@ -1544,38 +1859,22 @@
     font-size: 12px;
   }
 
-  /* --- Typography (targeted bumps, not a rem refactor -- see plan notes) ----- */
-
-  .job-edu-badge,
-  .filter-section-badge {
-    font-size: 11px;
-  }
-
-  .scope-count,
-  .legend-count,
-  .sub-category-line,
-  .job-badge,
-  .employer-item .edu-badge,
-  .filter-section-title,
-  .credential-tags-line,
-  .cost-notes-line {
-    font-size: 12px;
-  }
+  /* --- Typography ----------------------------------------------------------
+     The desktop sizes above were raised to what used to be the mobile bumps
+     (12-15px), so only the few that go one step further on a phone remain. */
 
   .job-apply-link {
-    font-size: 13px;
+    font-size: 14px;
   }
 
-  .scope-label,
-  .legend-label,
-  .category-line,
   .job-titles-list li,
-  .job-description {
-    font-size: 13px;
+  .job-description,
+  .employer-item .category-line {
+    font-size: 14px;
   }
 
   .employer-item .company-name {
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 
@@ -1588,7 +1887,7 @@
   .filter-section-header:active,
   .hiring-toggle:active,
   .scope-item:active,
-  .legend-item:active,
+  .results-tabs button:active,
   .job-title-row.expandable:active {
     background: #22232e;
   }
