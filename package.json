@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "check:i18n": "node scripts/check-i18n.mjs"
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "check:energy": "node scripts/check-energy.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

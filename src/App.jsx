@@ -6,6 +6,9 @@ import { CATEGORY_COLORS, UNCATEGORISED_LABEL, colorForCategory, TRAINING_PROVID
 import useIsMobile from './useIsMobile'
 import TransitLayer from './TransitLayer'
 import { TRANSIT_AGENCIES, TRANSIT_ORDER } from './transitAgencies'
+import EnergyLayer, { EnergySwatch } from './EnergyLayer'
+import EnergyDialog from './EnergyDialog'
+import { ENERGY_ORDER, HYDROGEN_SITES, fossilReason, isCleanEnergyJob } from './energyTransition'
 import FeedbackButton from './Feedback'
 import LanguageToggle from './LanguageToggle'
 import HelpDialog, { HelpButton } from './Help'
@@ -152,7 +155,9 @@ const POPUP_PROPS = { autoPan: false, maxWidth: 280, minWidth: 200, offset: [0, 
 // were removed from the public data on 2026-10-19 (see PRIVATE_COLUMNS in
 // build_geojson.py). The routes to an employer this shows are its website and
 // the per-job Apply links in the list.
-function EmployerPopup({ properties, zone, education, isMobile, onShowInList }) {
+// `fossil` is the reason text's id while the Energy transition layer marks
+// this employer, otherwise null.
+function EmployerPopup({ properties, zone, education, fossil, isMobile, onShowInList, onLearnMore }) {
   const { t, label, phrases } = useI18n()
   const { company, full_address, category, sub_category, business_type, open_job_count, website } = properties
   const hiring = isHiring(properties)
@@ -173,7 +178,11 @@ function EmployerPopup({ properties, zone, education, isMobile, onShowInList }) 
         <dt>{t('popup.area')}</dt>
         <dd>{label(zone)}</dd>
         {hiring && education && (<><dt>{t('popup.education')}</dt><dd>{label(education)}</dd></>)}
+        {fossil && (<><dt>{t('energy.popup')}</dt><dd>{t(`energy.why.${fossil}`)}</dd></>)}
       </dl>
+      {fossil && (
+        <button type="button" className="energy-link" onClick={onLearnMore}>{t('energy.popup.training')}</button>
+      )}
       <div className="map-popup-actions">
         {hiring && (
           <button type="button" className="map-popup-button" onClick={onShowInList}>
@@ -233,7 +242,7 @@ const TrainingMarker = memo(function TrainingMarker({ lat, lng, properties, isAc
   )
 })
 
-const EmployerMarker = memo(function EmployerMarker({ lat, lng, properties, zone, education, isActive, isMobile, mapActive, onSelect, onShowInList }) {
+const EmployerMarker = memo(function EmployerMarker({ lat, lng, properties, zone, education, fossil, isActive, isMobile, mapActive, onSelect, onShowInList, onLearnMore }) {
   const { t, label } = useI18n()
   const markerRef = useOpenPopupWhenActive(isActive, mapActive)
   const fill = colorForCategory(properties.category)
@@ -271,8 +280,10 @@ const EmployerMarker = memo(function EmployerMarker({ lat, lng, properties, zone
           properties={properties}
           zone={zone}
           education={education}
+          fossil={fossil}
           isMobile={isMobile}
           onShowInList={onShowInList}
+          onLearnMore={onLearnMore}
         />
       </Popup>
     </CircleMarker>
@@ -538,6 +549,34 @@ function TransitFilter({ shownAgencies, onToggle, status }) {
   )
 }
 
+// An overlay like Transit, and off to start with for the same reason: it marks
+// places already on the map and hides nothing. What it marks is kept by hand
+// in energyTransition.js.
+function EnergyFilter({ shown, counts, onToggle, onLearnMore }) {
+  const { t } = useI18n()
+  return (
+    <FilterSection
+      title={t('energy.title')}
+      description={t('energy.desc')}
+      activeCount={shown.size}
+      totalCount={ENERGY_ORDER.length}
+    >
+      {ENERGY_ORDER.map(kind => (
+        <LayerToggle
+          key={kind}
+          active={shown.has(kind)}
+          onToggle={() => onToggle(kind)}
+          marker={<EnergySwatch kind={kind} />}
+          label={t(`energy.${kind}`)}
+          hint={t(`energy.${kind}.hint`)}
+          count={counts[kind]}
+        />
+      ))}
+      <button type="button" className="energy-link" onClick={onLearnMore}>{t('energy.learnMore')}</button>
+    </FilterSection>
+  )
+}
+
 // Employers and training providers used to share one "Category" list, which
 // read as thirteen kinds of the same thing. They are two panels now, each
 // saying what it holds: this one is used once for the employer industries
@@ -670,6 +709,9 @@ function App() {
   const [transitData, setTransitData] = useState(null)
   const [transitError, setTransitError] = useState(false)
   const transitRequested = useRef(false)
+  // Shown-set like transit: which parts of the Energy transition layer are on.
+  const [shownEnergy, setShownEnergy] = useState(() => new Set())
+  const [energyOpen, setEnergyOpen] = useState(false)
 
   useEffect(() => {
     fetch('/employers_geocoded.geojson')
@@ -864,6 +906,31 @@ function App() {
     return counts
   }, [employers])
 
+  const energyCounts = useMemo(() => ({
+    fossil: employers.filter(f => fossilReason(f.properties.company)).length,
+    clean: employers.reduce((n, f) => n + splitList(f.properties.job_titles).filter(isCleanEnergyJob).length, 0),
+    hydrogen: HYDROGEN_SITES.length,
+  }), [employers])
+
+  // feature -> { fossil, cleanJobs } for every employer marked by the parts of
+  // the Energy transition layer that are on. cleanJobs are positions in
+  // job_titles, like jobIndexes above.
+  const energyMarks = useMemo(() => {
+    const marks = new Map()
+    if (!shownEnergy.size) return marks
+    for (const feature of employers) {
+      const fossil = shownEnergy.has('fossil') ? fossilReason(feature.properties.company) : null
+      const cleanJobs = []
+      if (shownEnergy.has('clean')) {
+        splitList(feature.properties.job_titles).forEach((title, j) => {
+          if (isCleanEnergyJob(title)) cleanJobs.push(j)
+        })
+      }
+      if (fossil || cleanJobs.length) marks.set(feature, { fossil, cleanJobs })
+    }
+    return marks
+  }, [employers, shownEnergy])
+
   const visibleEmployers = useMemo(() => {
     const filtered = employers.filter(feature =>
       // A search replaces the industry panel rather than stacking on it --
@@ -889,14 +956,25 @@ function App() {
     // order -- sort is stable): the top of the list is the first thing a
     // visitor reads, and a screenful of "0 open jobs" there says the wrong
     // thing about a map where most employers have openings.
+    // Employers the Energy transition layer marks come before both, or turning
+    // it on would change nothing the visitor can see in a 127-row list.
     if (!activeZipCoords) {
-      return [...filtered].sort((a, b) => isHiring(b.properties) - isHiring(a.properties))
+      return [...filtered].sort((a, b) =>
+        energyMarks.has(b) - energyMarks.has(a) || isHiring(b.properties) - isHiring(a.properties))
     }
     return [...filtered].sort((a, b) =>
       distanceMiles(activeZipCoords.lat, activeZipCoords.lng, a.geometry.coordinates[1], a.geometry.coordinates[0]) -
       distanceMiles(activeZipCoords.lat, activeZipCoords.lng, b.geometry.coordinates[1], b.geometry.coordinates[0])
     )
-  }, [employers, employerMatches, hiringOnly, hiddenCategories, hiddenZones, hiddenEducation, activeZipCoords, zipRadius])
+  }, [employers, employerMatches, hiringOnly, hiddenCategories, hiddenZones, hiddenEducation, activeZipCoords, zipRadius, energyMarks])
+
+  // Only around employers the filters leave on the map.
+  const energyRings = useMemo(() => visibleEmployers.flatMap(feature => {
+    const mark = energyMarks.get(feature)
+    if (!mark) return []
+    const [lng, lat] = feature.geometry.coordinates
+    return [{ key: feature.properties.company, lat, lng, kind: mark.fossil ? 'fossil' : 'clean' }]
+  }), [visibleEmployers, energyMarks])
 
   // The provider-type toggles and Area both apply here: hiding a type hides
   // its map pins and its rows in the Training tab. There is no education
@@ -965,6 +1043,15 @@ function App() {
       return next
     })
   }
+  const toggleEnergy = (kind) => {
+    setShownEnergy(prev => {
+      const next = new Set(prev)
+      if (next.has(kind)) next.delete(kind)
+      else next.add(kind)
+      return next
+    })
+  }
+  const openEnergy = () => setEnergyOpen(true)
   const transitStatus = transitError ? 'error' : transitData ? 'ok' : shownAgencies.size ? 'loading' : 'idle'
 
   const handleSelect = (feature) => {
@@ -985,6 +1072,18 @@ function App() {
     const [lng, lat] = feature.geometry.coordinates
     setSelected({ lat, lng, id: feature.properties.provider, kind: 'training' })
     setResultsTab('training')
+  }
+
+  // From the explainer, where the visitor may have filtered this provider out
+  // beforehand: whatever is hiding it is undone, or the click would do nothing.
+  const handleSelectFromExplainer = (feature) => {
+    const without = (value) => (prev) => new Set([...prev].filter(v => v !== value))
+    setHiddenCategories(without(categoryOf(feature.properties)))
+    setHiddenZones(without(zoneOf(feature.properties)))
+    setSearchInput('')
+    handleSelectTraining(feature)
+    if (isMobile) setViewMode('map')
+    setEnergyOpen(false)
   }
 
   const closeHelp = () => {
@@ -1081,6 +1180,12 @@ function App() {
           />
           <FlyToTarget target={selected} active={mapActive} />
           <TransitLayer data={transitData} shownAgencies={shownAgencies} isMobile={isMobile} />
+          <EnergyLayer
+            rings={energyRings}
+            showHydrogen={shownEnergy.has('hydrogen')}
+            isMobile={isMobile}
+            onLearnMore={openEnergy}
+          />
           {/* Keyed by name, not list position: with a popup attached, a
               position key would hand one employer's open popup to whichever
               employer slid into that slot when a filter changed. */}
@@ -1095,11 +1200,13 @@ function App() {
                 properties={feature.properties}
                 zone={zoneOf(feature.properties)}
                 education={educationOf(feature.properties)}
+                fossil={energyMarks.get(feature)?.fossil}
                 isActive={selected?.kind === 'employer' && selected?.id === company}
                 isMobile={isMobile}
                 mapActive={mapActive}
                 onSelect={() => handleSelect(feature)}
                 onShowInList={() => handleShowInList(feature)}
+                onLearnMore={openEnergy}
               />
             )
           })}
@@ -1182,6 +1289,7 @@ function App() {
           />
         )}
         <TransitFilter shownAgencies={shownAgencies} onToggle={toggleAgency} status={transitStatus} />
+        <EnergyFilter shown={shownEnergy} counts={energyCounts} onToggle={toggleEnergy} onLearnMore={openEnergy} />
 
         {/* Sticky (see CSS), so however far down a list the visitor has
             scrolled, the bar saying WHICH list it is -- and the way to the
@@ -1314,7 +1422,11 @@ function App() {
             // each employer. These are positions in `titles`, never a
             // filtered copy, for the alignment reason above.
             const matchedJobs = employerMatches?.get(feature)?.jobIndexes ?? []
-            const shownJobs = isActive ? titles.map((_, j) => j) : matchedJobs
+            const energy = energyMarks.get(feature)
+            const cleanJobs = energy?.cleanJobs ?? []
+            const shownJobs = isActive
+              ? titles.map((_, j) => j)
+              : titles.map((_, j) => j).filter(j => matchedJobs.includes(j) || cleanJobs.includes(j))
             const confidence = CONFIDENCE_PATTERN.exec(feature.properties.education_confidence || '')
             const confidenceText = confidence
               ? t('jobs.confidence', { percent: confidence[1], ratio: confidence[2] })
@@ -1337,6 +1449,12 @@ function App() {
                   {label(categoryOf(feature.properties))}
                 </div>
                 {sub_category && <div className="sub-category-line">{label(sub_category)}</div>}
+                {energy?.fossil && (
+                  <div className="energy-line">
+                    <EnergySwatch kind="fossil" />
+                    {t('energy.tag.fossil')}: {t(`energy.why.${energy.fossil}`)}
+                  </div>
+                )}
                 {activeZipCoords && (
                   <div className="zip-distance-line">
                     {t('zip.distance', {
@@ -1397,6 +1515,9 @@ function App() {
                               <span className={`job-desc-toggle${isOpen ? ' open' : ''}`}>&#9656;</span>
                             )}
                             <span className="job-title-text">{title}</span>
+                            {cleanJobs.includes(j) && (
+                              <span className="job-edu-badge job-clean-badge">{t('energy.tag.clean')}</span>
+                            )}
                             {tier && (
                               <span className={`job-edu-badge ${eduClass(tier)}`}>{label(tier)}</span>
                             )}
@@ -1431,6 +1552,13 @@ function App() {
         )}
       </div>
       {helpOpen && <HelpDialog onClose={closeHelp} />}
+      {energyOpen && (
+        <EnergyDialog
+          providers={trainingProviders}
+          onSelectProvider={handleSelectFromExplainer}
+          onClose={() => setEnergyOpen(false)}
+        />
+      )}
     </div>
   )
 }

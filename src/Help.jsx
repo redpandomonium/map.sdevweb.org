@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
 import { useI18n } from './i18n'
 import { CATEGORY_COLORS, TRAINING_PROVIDER_COLOR } from './categoryColors'
 import { TRANSIT_AGENCIES } from './transitAgencies'
+import { EnergySwatch } from './EnergyLayer'
+import useDialogFocus from './useDialogFocus'
 
 // Three of the ten industry colours, as far apart as the palette gets -- just
 // enough to say "the dots come in colours" without repeating the whole legend.
@@ -24,6 +25,7 @@ const LAYERS = [
   ['filter.category', 'filter.category.desc'],
   ['training.title', 'filter.training.desc'],
   ['filter.transit', 'filter.transit.desc'],
+  ['energy.title', 'energy.desc'],
 ]
 
 // The button that reopens the box. `compact` is the "?" in the mobile tab bar;
@@ -48,31 +50,7 @@ export function HelpButton({ onClick, compact = false }) {
 // mobile List/Map tabs happens to be showing.
 export default function HelpDialog({ onClose }) {
   const { t } = useI18n()
-  const dialogRef = useRef(null)
-  const doneRef = useRef(null)
-
-  // Focus moves into the box when it opens and back to wherever it was when it
-  // closes, and Tab stays inside it meanwhile -- otherwise a keyboard or
-  // screen-reader visitor is left behind the overlay, in a page they can't see.
-  useEffect(() => {
-    const opener = document.activeElement
-    doneRef.current?.focus()
-    const onKey = (e) => {
-      if (e.key === 'Escape') { onClose(); return }
-      if (e.key !== 'Tab') return
-      const focusable = dialogRef.current?.querySelectorAll('button, a[href]')
-      if (!focusable?.length) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      if (opener instanceof HTMLElement) opener.focus()
-    }
-  }, [onClose])
+  const { dialogRef, initialRef } = useDialogFocus(onClose)
 
   return (
     <div className="feedback-overlay help-overlay" onClick={onClose}>
@@ -143,6 +121,13 @@ export default function HelpDialog({ onClose }) {
               </span>
               {t('help.symbol.transit')}
             </li>
+            <li>
+              <span className="help-symbol" aria-hidden="true">
+                <EnergySwatch kind="fossil" />
+                <EnergySwatch kind="clean" />
+              </span>
+              {t('help.symbol.energy')}
+            </li>
           </ul>
 
           <h3>{t('help.layersTitle')}</h3>
@@ -158,7 +143,7 @@ export default function HelpDialog({ onClose }) {
         </div>
 
         <div className="help-footer">
-          <button ref={doneRef} type="button" className="help-done" onClick={onClose}>
+          <button ref={initialRef} type="button" className="help-done" onClick={onClose}>
             {t('help.gotIt')}
           </button>
         </div>

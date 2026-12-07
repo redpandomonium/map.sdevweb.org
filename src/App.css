@@ -1340,6 +1340,145 @@
   text-decoration: underline;
 }
 
+/* --- Energy transition --------------------------------------------------------
+   Rings and the H₂ pin are coloured from ENERGY_STYLE in energyTransition.js. */
+
+.energy-swatch,
+.energy-swatch-h2 {
+  flex-shrink: 0;
+}
+
+.scope-item .energy-swatch,
+.scope-item .energy-swatch-h2 {
+  margin-top: 1px;
+}
+
+.scope-item.inactive .energy-swatch,
+.scope-item.inactive .energy-swatch-h2 {
+  opacity: 0.55;
+}
+
+.energy-swatch-h2 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: #0f1014;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.energy-link {
+  display: block;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  background: none;
+  border: none;
+  color: #9cc4e8;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.energy-link:hover {
+  color: #cfe3f5;
+}
+
+.map-popup .energy-link {
+  padding: 4px 0;
+}
+
+.energy-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #e7d3bd;
+}
+
+.job-edu-badge.job-clean-badge {
+  background: #1e3a2e;
+  color: #7ee08f;
+}
+
+.map-popup-status.hydrogen {
+  background: #17303d;
+  color: #8fdcff;
+}
+
+.hydrogen-marker-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hydrogen-marker-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 22px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(0, 0, 0, 0.4);
+  border-radius: 5px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  color: #0f1014;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.hydrogen-marker-stem {
+  width: 2px;
+  flex: 1;
+}
+
+.energy-body p {
+  margin: 0 0 8px;
+}
+
+.energy-body a {
+  color: #8fbdf5;
+}
+
+.energy-body .energy-checked {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.energy-provider {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 4px 0;
+}
+
+.energy-provider button {
+  padding: 2px 0;
+  background: none;
+  border: none;
+  color: #8fbdf5;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.energy-provider span {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
 /* --- List tabs --------------------------------------------------------------
    Employers | Training, one list at a time. Sticky to the top of the
    sidebar's scroll, so the label for whichever list is on screen never
